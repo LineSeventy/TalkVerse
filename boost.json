@@ -10,9 +10,10 @@
     "skills": [
         "infer-conventions",
         "deploying-to-cloud",
+        "fortify-development",
         "laravel-best-practices",
         "testing-best-practices",
-        "echo-development",
-        "tailwindcss-development"
+        "livewire-development",
+        "echo-development"
     ]
 }
