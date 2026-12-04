@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_DIR="/var/www/livechat"
+APP_DIR="/var/www/talkverse"
 cd "$APP_DIR"
 
 echo "==> Pulling latest changes..."

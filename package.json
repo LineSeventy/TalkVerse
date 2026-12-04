@@ -1,6 +1,6 @@
 {
     "$schema": "https://www.schemastore.org/package.json",
-    "name": "livechat",
+    "name": "talkverse",
     "private": true,
     "type": "module",
     "scripts": {

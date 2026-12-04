@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>{{ $title ?? config('app.name', 'LiveChat') }}</title>
+        <title>{{ $title ?? config('app.name', 'Talkverse') }}</title>
 
         @vite(['resources/sass/app.scss', 'resources/js/app.js'])
         @livewireStyles
@@ -14,7 +14,7 @@
         <nav class="navbar navbar-expand-lg navbar-dark bg-dark border-bottom">
             <div class="container">
                 <a class="navbar-brand fw-semibold" href="{{ auth()->check() ? url('/chat') : url('/login') }}">
-                    <i class="bi bi-chat-dots-fill me-2"></i>{{ config('app.name', 'LiveChat') }}
+                    <i class="bi bi-chat-dots-fill me-2"></i>{{ config('app.name', 'Talkverse') }}
                 </a>
 
                 <div class="ms-auto d-flex align-items-center gap-3">
