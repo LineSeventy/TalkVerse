@@ -1,4 +1,4 @@
-# Reverb Chat
+# LiveChat
 
 [![CI](https://github.com/USERNAME/REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/USERNAME/REPO/actions/workflows/ci.yml)
 
@@ -31,7 +31,7 @@ Prerequisites: PHP 8.3+, Composer, Node.js 22+, MySQL, and Redis running locally
 1. **Clone & install dependencies**
    ```bash
    git clone https://github.com/USERNAME/REPO.git
-   cd reverb-chat
+   cd livechat
    composer install
    npm install
    ```
@@ -41,7 +41,7 @@ Prerequisites: PHP 8.3+, Composer, Node.js 22+, MySQL, and Redis running locally
    cp .env.example .env
    php artisan key:generate
    ```
-   Ensure MySQL (`DB_DATABASE=reverb_chat`) and Redis (`REDIS_HOST=127.0.0.1`) are running, and set `REVERB_APP_ID`, `REVERB_APP_KEY`, and `REVERB_APP_SECRET` in `.env`.
+   Ensure MySQL (`DB_DATABASE=livechat`) and Redis (`REDIS_HOST=127.0.0.1`) are running, and set `REVERB_APP_ID`, `REVERB_APP_KEY`, and `REVERB_APP_SECRET` in `.env`.
 
 3. **Migrate & build assets**
    ```bash
