@@ -56,6 +56,13 @@
                             <button type="submit" class="btn btn-primary">Login</button>
                         </div>
                     </form>
+
+                    @if (config('services.google.client_id'))
+                        <hr class="my-3">
+                        <a href="{{ route('auth.google.redirect') }}" class="btn btn-outline-secondary w-100">
+                            <i class="bi bi-google me-2"></i>Continue with Google
+                        </a>
+                    @endif
                 </div>
             </div>
         </div>

@@ -3,8 +3,10 @@
 namespace App\Livewire;
 
 use App\Events\ChatRequestUpdated;
+use App\Events\MessageDeleted;
 use App\Events\MessageSent;
 use App\Events\MessagesRead;
+use App\Models\Block;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\User;
@@ -118,6 +120,12 @@ class ChatWorkspace extends Component
 
         User::query()->findOrFail($targetUserId);
 
+        if (Block::isBlockedBetween($authId, $targetUserId)) {
+            $this->addError('rateLimit', 'Unable to send chat request to this user.');
+
+            return;
+        }
+
         $userOneId = min($authId, $targetUserId);
         $userTwoId = max($authId, $targetUserId);
         $pairKey = Conversation::pairKeyFor($authId, $targetUserId);
@@ -160,6 +168,7 @@ class ChatWorkspace extends Component
         $conversation = Conversation::query()->findOrFail($conversationId);
 
         abort_unless($conversation->canBeRespondedBy($this->authUserId), 403);
+        abort_if(Block::isBlockedBetween($conversation->user_one_id, $conversation->user_two_id), 403);
 
         $conversation->update([
             'status' => Conversation::STATUS_ACCEPTED,
@@ -179,6 +188,7 @@ class ChatWorkspace extends Component
         $conversation = Conversation::query()->findOrFail($conversationId);
 
         abort_unless($conversation->canBeRespondedBy($this->authUserId), 403);
+        abort_if(Block::isBlockedBetween($conversation->user_one_id, $conversation->user_two_id), 403);
 
         $conversation->update([
             'status' => Conversation::STATUS_REJECTED,
@@ -201,6 +211,7 @@ class ChatWorkspace extends Component
             $conversation->hasParticipant($this->authUserId) && $conversation->isAccepted(),
             403
         );
+        abort_if(Block::isBlockedBetween($conversation->user_one_id, $conversation->user_two_id), 403);
 
         $this->activeConversationId = $conversation->id;
         $this->messagesLimit = 30;
@@ -232,6 +243,7 @@ class ChatWorkspace extends Component
             $conversation->hasParticipant($this->authUserId) && $conversation->isAccepted(),
             403
         );
+        abort_if(Block::isBlockedBetween($conversation->user_one_id, $conversation->user_two_id), 403);
 
         $message = Message::query()->create([
             'conversation_id' => $conversation->id,
@@ -248,6 +260,70 @@ class ChatWorkspace extends Component
         $this->messageBody = '';
         unset($this->messages, $this->acceptedConversations, $this->activeConversation);
         $this->dispatch('scroll-to-bottom');
+    }
+
+    public function deleteMessage(int $messageId): void
+    {
+        $message = Message::query()->findOrFail($messageId);
+
+        abort_unless($message->sender_id === $this->authUserId, 403);
+
+        $conversationId = $message->conversation_id;
+        $message->delete();
+
+        broadcast(new MessageDeleted($conversationId, $messageId))->toOthers();
+
+        unset($this->messages, $this->acceptedConversations, $this->activeConversation);
+    }
+
+    public function blockUser(int $targetUserId): void
+    {
+        $authId = $this->authUserId;
+
+        if ($targetUserId === $authId) {
+            return;
+        }
+
+        Block::query()->firstOrCreate([
+            'blocker_id' => $authId,
+            'blocked_id' => $targetUserId,
+        ]);
+
+        $pairKey = Conversation::pairKeyFor($authId, $targetUserId);
+        $conversation = Conversation::query()->where('pair_key', $pairKey)->first();
+
+        if ($conversation) {
+            if ($conversation->isPending()) {
+                $conversation->update([
+                    'status' => Conversation::STATUS_REJECTED,
+                    'responded_at' => now(),
+                ]);
+            }
+
+            broadcast(new ChatRequestUpdated($conversation));
+
+            if ($this->activeConversationId === $conversation->id) {
+                $this->activeConversationId = null;
+            }
+        }
+
+        $this->handleChatRequestUpdated();
+    }
+
+    public function unblockUser(int $targetUserId): void
+    {
+        Block::query()
+            ->where('blocker_id', $this->authUserId)
+            ->where('blocked_id', $targetUserId)
+            ->delete();
+
+        $this->handleChatRequestUpdated();
+    }
+
+    #[Computed]
+    public function totalUnreadCount(): int
+    {
+        return (int) $this->acceptedConversations->sum(fn ($conv) => (int) ($conv->unread_count ?? 0));
     }
 
     #[Computed]

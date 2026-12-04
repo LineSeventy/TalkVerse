@@ -9,7 +9,7 @@
 
         {{-- Profile Information --}}
         <div class="card shadow-sm">
-            <div class="card-header bg-white fw-semibold">
+            <div class="card-header bg-body fw-semibold">
                 Profile Information
             </div>
             <div class="card-body">
@@ -27,7 +27,7 @@
                             <input
                                 id="username"
                                 type="text"
-                                class="form-control bg-light"
+                                class="form-control bg-body-tertiary"
                                 value="{{ $username }}"
                                 readonly
                                 disabled
@@ -75,8 +75,8 @@
 
         {{-- Update Password --}}
         <div class="card shadow-sm">
-            <div class="card-header bg-white fw-semibold">
-                Update Password
+            <div class="card-header bg-body fw-semibold">
+                {{ $hasPassword ? 'Update Password' : 'Set Password' }}
             </div>
             <div class="card-body">
                 @if (session('password_status'))
@@ -86,19 +86,21 @@
                 @endif
 
                 <form wire:submit="updatePassword" class="d-flex flex-column gap-3">
-                    <div>
-                        <label for="current_password" class="form-label">Current Password</label>
-                        <input
-                            id="current_password"
-                            type="password"
-                            class="form-control @error('current_password', 'updatePassword') is-invalid @enderror"
-                            wire:model="current_password"
-                            required
-                        >
-                        @error('current_password', 'updatePassword')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
+                    @if ($hasPassword)
+                        <div>
+                            <label for="current_password" class="form-label">Current Password</label>
+                            <input
+                                id="current_password"
+                                type="password"
+                                class="form-control @error('current_password', 'updatePassword') is-invalid @enderror"
+                                wire:model="current_password"
+                                required
+                            >
+                            @error('current_password', 'updatePassword')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+                    @endif
 
                     <div>
                         <label for="password" class="form-label">New Password</label>
@@ -127,10 +129,46 @@
 
                     <div>
                         <button type="submit" class="btn btn-primary">
-                            Update Password
+                            {{ $hasPassword ? 'Update Password' : 'Set Password' }}
                         </button>
                     </div>
                 </form>
+            </div>
+        </div>
+
+        {{-- Blocked Users --}}
+        <div class="card shadow-sm">
+            <div class="card-header bg-body fw-semibold">
+                Blocked Users
+            </div>
+            <div class="card-body">
+                @if (session('block_status'))
+                    <div class="alert alert-success py-2 small">
+                        {{ session('block_status') }}
+                    </div>
+                @endif
+
+                @if ($blockedUsers->isEmpty())
+                    <p class="text-muted small mb-0">You have not blocked any users.</p>
+                @else
+                    <div class="list-group list-group-flush">
+                        @foreach ($blockedUsers as $block)
+                            <div class="list-group-item px-0 d-flex justify-content-between align-items-center" wire:key="blocked-{{ $block->blocked_id }}">
+                                <div>
+                                    <div class="fw-semibold">{{ $block->blocked?->name ?? 'Unknown User' }}</div>
+                                    <div class="text-muted small">{{ '@' . ($block->blocked?->username ?? 'unknown') }}</div>
+                                </div>
+                                <button
+                                    type="button"
+                                    class="btn btn-outline-secondary btn-sm"
+                                    wire:click="unblockUser({{ $block->blocked_id }})"
+                                >
+                                    Unblock
+                                </button>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
             </div>
         </div>
     </div>

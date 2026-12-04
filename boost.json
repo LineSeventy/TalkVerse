@@ -13,6 +13,7 @@
         "fortify-development",
         "laravel-best-practices",
         "testing-best-practices",
+        "socialite-development",
         "livewire-development",
         "echo-development"
     ]

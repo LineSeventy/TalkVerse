@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
+use App\Models\Block;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -25,12 +26,15 @@ class ProfileSettings extends Component
 
     public string $password_confirmation = '';
 
+    public bool $hasPassword = true;
+
     public function mount(): void
     {
         $user = Auth::user();
         $this->name = (string) $user->name;
         $this->email = (string) $user->email;
         $this->username = (string) $user->username;
+        $this->hasPassword = $user->password !== null;
     }
 
     public function updateProfile(UpdateUserProfileInformation $updater): void
@@ -56,11 +60,30 @@ class ProfileSettings extends Component
         ]);
 
         $this->reset(['current_password', 'password', 'password_confirmation']);
+        $this->hasPassword = Auth::user()->fresh()?->password !== null;
         session()->flash('password_status', 'Password updated successfully.');
+    }
+
+    public function unblockUser(int $blockedUserId): void
+    {
+        Block::query()
+            ->where('blocker_id', Auth::id())
+            ->where('blocked_id', $blockedUserId)
+            ->delete();
+
+        session()->flash('block_status', 'User unblocked.');
     }
 
     public function render()
     {
-        return view('livewire.profile-settings');
+        $blockedUsers = Block::query()
+            ->where('blocker_id', Auth::id())
+            ->with('blocked:id,name,username')
+            ->latest()
+            ->get();
+
+        return view('livewire.profile-settings', [
+            'blockedUsers' => $blockedUsers,
+        ]);
     }
 }

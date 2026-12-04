@@ -1,5 +1,6 @@
 <div
     class="row g-3"
+    data-total-unread="{{ $this->totalUnreadCount }}"
     x-data="{
         activeId: @entangle('activeConversationId'),
         authUserId: {{ $authUserId }},
@@ -9,6 +10,8 @@
         lastWhisperAt: 0,
         subscribedChannelId: null,
         onlineUserIds: [],
+        muted: localStorage.getItem('chat_muted') === '1',
+        baseTitle: @js(config('app.name', 'Talkverse')),
 
         init() {
             if (window.Echo) {
@@ -46,6 +49,47 @@
             window.addEventListener('scroll-to-bottom', () => {
                 this.$nextTick(() => this.scrollToBottom());
             });
+
+            this.syncTitle();
+            if (window.Livewire) {
+                Livewire.hook('morph.updated', ({ el }) => {
+                    if (el === this.$el || this.$el.contains(el)) {
+                        this.syncTitle();
+                    }
+                });
+            }
+        },
+
+        syncTitle() {
+            const count = Number(this.$el.dataset.totalUnread || 0);
+            document.title = count > 0 ? `(${count}) ${this.baseTitle}` : this.baseTitle;
+        },
+
+        toggleMute() {
+            this.muted = !this.muted;
+            localStorage.setItem('chat_muted', this.muted ? '1' : '0');
+        },
+
+        playChime() {
+            if (this.muted || !document.hidden) return;
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                if (ctx.state === 'suspended') {
+                    ctx.resume().catch(() => {});
+                }
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, ctx.currentTime);
+                gain.gain.setValueAtTime(0.05, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.18);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.18);
+            } catch (_) {}
         },
 
         destroy() {
@@ -69,8 +113,12 @@
             window.Echo.private('conversations.' + id)
                 .listen('.message.sent', (e) => {
                     if (e.sender_id !== this.authUserId) {
+                        this.playChime();
                         this.$wire.handleMessageSent();
                     }
+                })
+                .listen('.message.deleted', () => {
+                    this.$wire.$refresh();
                 })
                 .listen('.messages.read', (e) => {
                     if (e.reader_id !== this.authUserId) {
@@ -138,7 +186,7 @@
 
         {{-- Search by @username --}}
         <div class="card shadow-sm">
-            <div class="card-header bg-white fw-semibold">
+            <div class="card-header bg-body fw-semibold">
                 <i class="bi bi-search me-1"></i>Find People
             </div>
             <div class="card-body">
@@ -243,7 +291,7 @@
         {{-- Outgoing Pending Requests --}}
         @if ($this->outgoingRequests->isNotEmpty())
             <div class="card shadow-sm">
-                <div class="card-header bg-white fw-semibold">
+                <div class="card-header bg-body fw-semibold">
                     <i class="bi bi-send me-1"></i>Outgoing Requests
                 </div>
                 <ul class="list-group list-group-flush">
@@ -263,7 +311,7 @@
 
         {{-- Accepted Conversations --}}
         <div class="card shadow-sm">
-            <div class="card-header bg-white fw-semibold">
+            <div class="card-header bg-body fw-semibold">
                 <i class="bi bi-chat-dots me-1"></i>Conversations
             </div>
             <div class="list-group list-group-flush">
@@ -315,7 +363,7 @@
                         ->whereNotNull('read_at')
                         ->last()?->id;
                 @endphp
-                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <div class="card-header bg-body d-flex justify-content-between align-items-center">
                     <div class="d-flex align-items-center gap-2">
                         <button
                             type="button"
@@ -338,6 +386,26 @@
                             :class="isOnline({{ $peer?->id ?? 0 }}) ? 'text-success fw-medium' : 'text-muted'"
                             x-text="isOnline({{ $peer?->id ?? 0 }}) ? 'Online' : 'Offline'"
                         ></span>
+                        <button
+                            type="button"
+                            class="btn btn-outline-secondary btn-sm py-0 px-2"
+                            @click="toggleMute()"
+                            :title="muted ? 'Unmute alerts' : 'Mute alerts'"
+                            :aria-label="muted ? 'Unmute alerts' : 'Mute alerts'"
+                        >
+                            <i class="bi" :class="muted ? 'bi-bell-slash-fill' : 'bi-bell-fill'"></i>
+                        </button>
+                        @if ($peer)
+                            <button
+                                type="button"
+                                class="btn btn-outline-danger btn-sm py-0 px-2"
+                                wire:click="blockUser({{ $peer->id }})"
+                                title="Block user"
+                                aria-label="Block user"
+                            >
+                                <i class="bi bi-slash-circle"></i>
+                            </button>
+                        @endif
                     </div>
                 </div>
 
@@ -357,14 +425,31 @@
                             </button>
                         </div>
                     @endif
+                    @php $lastDate = null; @endphp
                     @forelse ($this->messages as $message)
-                        @php $isMine = $message->sender_id === $authUserId; @endphp
+                        @php
+                            $isMine = $message->sender_id === $authUserId;
+                            $msgDate = $message->created_at?->toDateString();
+                            $dateLabel = match (true) {
+                                $message->created_at?->isToday() => 'Today',
+                                $message->created_at?->isYesterday() => 'Yesterday',
+                                default => $message->created_at?->format('M j, Y'),
+                            };
+                        @endphp
+                        @if ($msgDate && $msgDate !== $lastDate)
+                            @php $lastDate = $msgDate; @endphp
+                            <div class="text-center my-2">
+                                <span class="badge bg-body-secondary text-body-secondary fw-normal px-3 py-1">
+                                    {{ $dateLabel }}
+                                </span>
+                            </div>
+                        @endif
                         <div
                             wire:key="msg-{{ $message->id }}"
                             class="d-flex flex-column {{ $isMine ? 'align-items-end' : 'align-items-start' }}"
                         >
                             <div
-                                class="px-3 py-2 rounded-3 {{ $isMine ? 'bg-primary text-white' : 'bg-light border' }}"
+                                class="px-3 py-2 rounded-3 {{ $isMine ? 'bg-primary text-white' : 'bg-body-tertiary border' }}"
                                 style="max-width: 75%;"
                             >
                                 <div class="small fw-semibold mb-1">
@@ -372,10 +457,21 @@
                                 </div>
                                 <div>{{ $message->body }}</div>
                             </div>
-                            <small class="text-muted mt-1" style="font-size: 0.75rem;">
-                                {{ $message->created_at?->format('H:i') }}
+                            <small class="text-muted mt-1 d-flex align-items-center gap-2" style="font-size: 0.75rem;">
+                                <span>{{ $message->created_at?->format('H:i') }}</span>
                                 @if ($isMine && $message->id === $latestReadOwnMessageId)
-                                    <span class="ms-1 text-primary fw-medium">Seen</span>
+                                    <span class="text-primary fw-medium">Seen</span>
+                                @endif
+                                @if ($isMine)
+                                    <button
+                                        type="button"
+                                        class="btn btn-link btn-sm p-0 text-muted text-decoration-none"
+                                        wire:click="deleteMessage({{ $message->id }})"
+                                        title="Delete message"
+                                        aria-label="Delete message"
+                                    >
+                                        <i class="bi bi-trash"></i>
+                                    </button>
                                 @endif
                             </small>
                         </div>
@@ -390,7 +486,7 @@
                     <small class="text-muted fst-italic" x-show="typingUser" x-text="'@' + typingUser + ' is typing...'"></small>
                 </div>
 
-                <div class="card-footer bg-white">
+                <div class="card-footer bg-body">
                     <form wire:submit="sendMessage" class="d-flex gap-2">
                         <input
                             type="text"
