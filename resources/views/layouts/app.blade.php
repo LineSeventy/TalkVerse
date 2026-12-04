@@ -22,6 +22,9 @@
                         <span class="navbar-text text-light">
                             {{ '@' . auth()->user()->username }}
                         </span>
+                        <a href="{{ route('settings.profile') }}" class="btn btn-outline-light btn-sm">
+                            <i class="bi bi-gear me-1"></i>Settings
+                        </a>
                         <form method="POST" action="{{ route('logout') }}" class="d-inline">
                             @csrf
                             <button type="submit" class="btn btn-outline-light btn-sm">

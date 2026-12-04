@@ -1,5 +1,7 @@
 <?php
 
+use App\Livewire\ChatWorkspace;
+use App\Livewire\ProfileSettings;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -8,6 +10,10 @@ Route::get('/', function () {
         : redirect('/login');
 });
 
-Route::view('/chat', 'chat')
+Route::livewire('/chat', ChatWorkspace::class)
     ->middleware('auth')
     ->name('chat');
+
+Route::livewire('/settings/profile', ProfileSettings::class)
+    ->middleware('auth')
+    ->name('settings.profile');
